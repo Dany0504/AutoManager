@@ -581,28 +581,25 @@
 
                 <h3>Datos del vehículo</h3>
 
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-                <input
-                    type="text"
-                    name="brand"
-                    placeholder="Marca (Ej. Mazda)"
-                    required
-                >
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
 
-                <input
-                    type="text"
-                    name="model"
-                    placeholder="Modelo (Ej. Mazda 6)"
-                    required
-                >
+    <select name="year" id="vehicleYear" required>
+        <option value="">Selecciona el año</option>
+    </select>
 
-                <input
-                    type="text"
-                    name="engine"
-                    placeholder="Motor (Ej. 2.5L)"
-                    required
-                >
-                </div>
+    <select name="brand" id="vehicleBrand" required disabled>
+        <option value="">Primero selecciona el año</option>
+    </select>
+
+    <select name="model" id="vehicleModel" required disabled>
+        <option value="">Primero selecciona la marca</option>
+    </select>
+
+    <select name="engine" id="vehicleEngine" required disabled>
+        <option value="">Primero selecciona el modelo</option>
+    </select>
+
+</div>
 
                 <input name="color" placeholder="Color" required>
 
@@ -617,12 +614,58 @@
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
 
                     <label class="mini-label">Fecha
-                        <input type="date" name="appointment_date" required>
-                    </label>
-
+                        <input
+    type="date"
+    name="appointment_date"
+    id="publicAppointmentDate"
+    min="{{ now()->addDay()->format('Y-m-d') }}"
+    required
+>
                     <label class="mini-label">Hora
-                        <input type="time" name="appointment_time" required>
-                    </label>
+    <select name="appointment_time" required>
+        <option value="">Selecciona una hora</option>
+
+        @php
+            $inicio = \Carbon\Carbon::createFromFormat(
+                'H:i',
+                substr($appointmentSettings->opening_time, 0, 5)
+            );
+
+            $cierre = \Carbon\Carbon::createFromFormat(
+                'H:i',
+                substr($appointmentSettings->closing_time, 0, 5)
+            );
+
+            $duracion = (int) $appointmentSettings->slot_duration;
+            $descanso = $appointmentSettings->break_start
+                ? substr($appointmentSettings->break_start, 0, 5)
+                : null;
+
+            $horarios = [];
+
+            while ($inicio->copy()->addMinutes($duracion)->lte($cierre)) {
+                $hora = $inicio->format('H:i');
+                $fin = $inicio->copy()->addMinutes($duracion)->format('H:i');
+
+                $enDescanso = $descanso &&
+                    $hora < $descanso &&
+                    $fin > $descanso;
+
+                if (!$enDescanso) {
+                    $horarios[] = $hora;
+                }
+
+                $inicio->addMinutes($duracion);
+            }
+        @endphp
+
+        @foreach($horarios as $hora)
+            <option value="{{ $hora }}">
+                {{ $hora }}
+            </option>
+        @endforeach
+    </select>
+</label>
 
                 </div>
 
@@ -711,12 +754,51 @@
 <script>
 
 function abrir(id){
-    document.getElementById(id).style.display='flex';
+    document.getElementById(id).style.display = 'flex';
 }
 
 function cerrar(id){
-    document.getElementById(id).style.display='none';
+
+    if (id === 'accountModal') {
+        const form = document.getElementById('createAccountForm');
+
+        // Solo permitir cerrar cuando el registro terminó correctamente.
+        if (form.dataset.completed !== 'true') {
+            return;
+        }
+    }
+
+    document.getElementById(id).style.display = 'none';
 }
+
+document.addEventListener('click', function(e) {
+
+    const accountModal = document.getElementById('accountModal');
+
+    if (
+        accountModal &&
+        accountModal.style.display === 'flex' &&
+        e.target === accountModal
+    ) {
+        e.stopPropagation();
+    }
+
+});
+
+document.addEventListener('keydown', function(e) {
+
+    const accountModal = document.getElementById('accountModal');
+
+    if (
+        accountModal &&
+        accountModal.style.display === 'flex' &&
+        e.key === 'Escape'
+    ) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+    }
+
+}, true);
 
 window.onclick=function(e){
 
@@ -729,6 +811,156 @@ window.onclick=function(e){
 
 }
 
+// ================= CATÁLOGO DE VEHÍCULOS =================
+
+document.addEventListener('DOMContentLoaded', async function () {
+
+    const yearSelect = document.getElementById('vehicleYear');
+    const brandSelect = document.getElementById('vehicleBrand');
+    const modelSelect = document.getElementById('vehicleModel');
+    const engineSelect = document.getElementById('vehicleEngine');
+
+    function llenarSelect(select, items, placeholder) {
+
+        select.innerHTML = `<option value="">${placeholder}</option>`;
+
+        items.forEach(item => {
+            const option = document.createElement('option');
+            option.value = item;
+            option.textContent = item;
+            select.appendChild(option);
+        });
+
+    }
+
+    // Cargar años disponibles
+    try {
+
+        const response = await fetch('/catalog/anios');
+
+        if (!response.ok) {
+            throw new Error('No se pudieron cargar los años');
+        }
+
+        const years = await response.json();
+
+        llenarSelect(yearSelect, years, 'Selecciona el año');
+
+    } catch (error) {
+
+        console.error('Error al cargar años:', error);
+        alert('No se pudo cargar el catálogo de vehículos.');
+
+    }
+
+    // Seleccionar año
+    yearSelect.addEventListener('change', async function () {
+
+        llenarSelect(brandSelect, [], 'Cargando marcas...');
+        llenarSelect(modelSelect, [], 'Primero selecciona la marca');
+        llenarSelect(engineSelect, [], 'Primero selecciona el modelo');
+
+        brandSelect.disabled = true;
+        modelSelect.disabled = true;
+        engineSelect.disabled = true;
+
+        if (!this.value) {
+            llenarSelect(brandSelect, [], 'Primero selecciona el año');
+            return;
+        }
+
+        try {
+
+            const response = await fetch(
+                `/catalog/marcas/${encodeURIComponent(this.value)}`
+            );
+
+            if (!response.ok) throw new Error('Error al cargar marcas');
+
+            const brands = await response.json();
+
+            llenarSelect(brandSelect, brands, 'Selecciona la marca');
+            brandSelect.disabled = false;
+
+        } catch (error) {
+
+            console.error(error);
+            llenarSelect(brandSelect, [], 'Error al cargar marcas');
+
+        }
+
+    });
+
+    // Seleccionar marca
+    brandSelect.addEventListener('change', async function () {
+
+        llenarSelect(modelSelect, [], 'Cargando modelos...');
+        llenarSelect(engineSelect, [], 'Primero selecciona el modelo');
+
+        modelSelect.disabled = true;
+        engineSelect.disabled = true;
+
+        if (!this.value) {
+            llenarSelect(modelSelect, [], 'Primero selecciona la marca');
+            return;
+        }
+
+        try {
+
+            const response = await fetch(
+                `/catalog/modelos/${encodeURIComponent(yearSelect.value)}/${encodeURIComponent(this.value)}`
+            );
+
+            if (!response.ok) throw new Error('Error al cargar modelos');
+
+            const models = await response.json();
+
+            llenarSelect(modelSelect, models, 'Selecciona el modelo');
+            modelSelect.disabled = false;
+
+        } catch (error) {
+
+            console.error(error);
+            llenarSelect(modelSelect, [], 'Error al cargar modelos');
+
+        }
+
+    });
+
+    // Seleccionar modelo
+    modelSelect.addEventListener('change', async function () {
+
+        llenarSelect(engineSelect, [], 'Cargando motores...');
+        engineSelect.disabled = true;
+
+        if (!this.value) {
+            llenarSelect(engineSelect, [], 'Primero selecciona el modelo');
+            return;
+        }
+
+        try {
+
+            const response = await fetch(
+                `/catalog/motores/${encodeURIComponent(yearSelect.value)}/${encodeURIComponent(brandSelect.value)}/${encodeURIComponent(this.value)}`
+            );
+
+            if (!response.ok) throw new Error('Error al cargar motores');
+
+            const engines = await response.json();
+
+            llenarSelect(engineSelect, engines, 'Selecciona el motor');
+            engineSelect.disabled = false;
+
+        } catch (error) {
+
+            console.error(error);
+            llenarSelect(engineSelect, [], 'Error al cargar motores');
+
+        }
+
+    });
+
+});
 
 // ================= ENVIAR CITA PÚBLICA =================
 
@@ -756,12 +988,16 @@ document.getElementById('publicAppointmentForm').addEventListener('submit', asyn
 
         const result = await response.json();
 
-        if(!response.ok){
+        if (!response.ok) {
+    console.error(result);
 
-            console.error(result);
-            alert('Error al crear la cita.');
-            return;
-        }
+    const mensaje = result.errors
+        ? Object.values(result.errors).flat().join('\n')
+        : result.message || 'Error al crear la cita.';
+
+    alert(mensaje);
+    return;
+}
 
         cerrar('agendarModal');
 
@@ -828,8 +1064,11 @@ document.getElementById('createAccountForm').addEventListener('submit', async fu
         }
 
         if (result.success) {
-            window.location.href = result.redirect || '/cliente';
-        }
+    form.dataset.completed = 'true';
+    cerrar('accountModal');
+
+    window.location.href = result.redirect || '/cliente';
+}
     } catch (error) {
         console.error(error);
         errorBox.textContent = 'Error de conexión. Intenta nuevamente.';
@@ -914,11 +1153,19 @@ document.getElementById('trackingForm').addEventListener('submit', async functio
         ];
 
         let currentStatus = (data.status || 'pendiente')
-            .toLowerCase()
-            .trim()
-            .replaceAll(' ', '_');
+    .toLowerCase()
+    .trim()
+    .replaceAll(' ', '_');
 
-        let currentIndex = steps.findIndex(step => step.key === currentStatus);
+// Detectar si está esperando autorización.
+const esperandoAutorizacion = currentStatus === 'esperando_aprobacion';
+
+// Mostrar la etapa Diagnóstico mientras espera autorización.
+if (esperandoAutorizacion) {
+    currentStatus = 'diagnostico';
+}
+
+let currentIndex = steps.findIndex(step => step.key === currentStatus);
 
         if(currentIndex === -1){
             currentIndex = 0;
@@ -953,6 +1200,11 @@ document.getElementById('trackingForm').addEventListener('submit', async functio
                         <h4>${step.title}</h4>
 
                         <p>${step.description}</p>
+                        ${
+    step.key === 'diagnostico' && esperandoAutorizacion
+    ? '<p><strong>En espera de autorización</strong></p>'
+    : ''
+}
 
                         ${
                             index === currentIndex && data.notes
@@ -1017,7 +1269,7 @@ document.getElementById('trackingForm').addEventListener('submit', async functio
 
             <h2>Cita registrada</h2>
 
-            <span class="cerrar" onclick="cerrar('successModal')">×</span>
+            
 
         </div>
 

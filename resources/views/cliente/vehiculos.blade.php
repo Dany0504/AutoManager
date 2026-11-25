@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -403,38 +403,7 @@
          SIDEBAR
     ========================== --}}
 
-    <aside class="sidebar">
-
-        <div class="logo">
-            <div class="logo-title">AutoManager</div>
-            <span class="logo-role">Cliente</span>
-        </div>
-
-        <nav class="menu">
-            @include('cliente.partials.menu')
-        </nav>
-
-        <div class="session">
-
-            <div class="session-label">
-                Sesión activa
-            </div>
-
-            <div class="session-name">
-                {{ auth()->user()->name }}
-            </div>
-
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-
-                <button type="submit" class="logout">
-                    Cerrar sesión
-                </button>
-            </form>
-
-        </div>
-
-    </aside>
+    @include('cliente.partials.sidebar')
 
 
     {{-- =========================

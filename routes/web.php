@@ -13,6 +13,7 @@ use App\Http\Controllers\ClientAuthorizationController;
 use App\Http\Controllers\AdminOrderController;
 use App\Http\Controllers\AdminReportController;
 use App\Http\Controllers\AdminParameterController;
+use App\Models\AppointmentSetting;
 
 /*
 |--------------------------------------------------------------------------
@@ -182,6 +183,11 @@ Route::patch('/cliente/autorizaciones/{cita}/rechazar', [
 */
 
 Route::get(
+    '/catalog/anios',
+    [VehicleController::class, 'getYears']
+);
+
+Route::get(
     '/catalog/marcas/{year}',
     [VehicleController::class, 'getBrands']
 );
@@ -225,7 +231,18 @@ Route::post(
 
 Route::get('/', function () {
 
-    return view('home');
+    $appointmentSettings = AppointmentSetting::first();
+
+    if (!$appointmentSettings) {
+        $appointmentSettings = new AppointmentSetting([
+            'opening_time' => '08:00',
+            'closing_time' => '18:00',
+            'slot_duration' => 60,
+            'break_start' => '14:00',
+        ]);
+    }
+
+    return view('home', compact('appointmentSettings'));
 
 });
 

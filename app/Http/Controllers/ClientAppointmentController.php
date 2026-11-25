@@ -7,6 +7,7 @@ use App\Models\Vehicle;
 use App\Models\Client;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use App\Models\AppointmentSetting;
 
 class ClientAppointmentController extends Controller
 {
@@ -41,16 +42,40 @@ class ClientAppointmentController extends Controller
      * Mostrar pantalla para agendar cita.
      */
     public function create()
-    {
-        $user = Auth::user();
-        $client = $user->client;
+{
+    $user = Auth::user();
+    $client = $user->client;
 
-        $vehicles = $client
-            ? $client->vehicles()->orderBy('brand')->get()
-            : collect();
+    $vehicles = $client
+        ? $client->vehicles()->orderBy('brand')->get()
+        : collect();
 
-        return view('cliente.agendar-cita', compact('vehicles'));
+    $appointmentSettings = AppointmentSetting::first();
+
+    if (!$appointmentSettings) {
+        $appointmentSettings = new AppointmentSetting([
+            'opening_time' => '08:00',
+            'closing_time' => '18:00',
+            'slot_duration' => 60,
+            'break_start' => '14:00',
+            'working_days' => [1, 2, 3, 4, 5, 6],
+            'blocked_dates' => [],
+        ]);
     }
+
+    $workingDays = $appointmentSettings->working_days ?? [1, 2, 3, 4, 5, 6];
+    $blockedDates = $appointmentSettings->blocked_dates ?? [];
+
+    return view(
+        'cliente.agendar-cita',
+        compact(
+            'vehicles',
+            'appointmentSettings',
+            'workingDays',
+            'blockedDates'
+        )
+    );
+}
 
     /**
      * Guardar la cita del cliente.
@@ -92,7 +117,7 @@ class ClientAppointmentController extends Controller
             'appointment_date' => [
                 'required',
                 'date',
-                'after_or_equal:today'
+                'after:today'
             ],
 
             'appointment_time' => [
@@ -112,6 +137,60 @@ class ClientAppointmentController extends Controller
 
         ]);
 
+        $appointmentSettings = AppointmentSetting::first();
+
+$workingDays = $appointmentSettings->working_days ?? [1, 2, 3, 4, 5, 6];
+$blockedDates = $appointmentSettings->blocked_dates ?? [];
+
+$selectedDate = \Carbon\Carbon::parse($validated['appointment_date']);
+
+if (!in_array($selectedDate->dayOfWeek, $workingDays)) {
+    return back()
+        ->withErrors(['appointment_date' => 'Ese día no hay servicio disponible.'])
+        ->withInput();
+}
+
+if (in_array($validated['appointment_date'], $blockedDates)) {
+    return back()
+        ->withErrors(['appointment_date' => 'Esta fecha está bloqueada.'])
+        ->withInput();
+}
+
+$inicio = \Carbon\Carbon::createFromFormat(
+    'H:i',
+    $appointmentSettings->opening_time
+);
+
+$cierre = \Carbon\Carbon::createFromFormat(
+    'H:i',
+    $appointmentSettings->closing_time
+);
+
+$duracion = (int) $appointmentSettings->slot_duration;
+$descanso = $appointmentSettings->break_start;
+
+$horariosPermitidos = [];
+
+while ($inicio->copy()->addMinutes($duracion)->lte($cierre)) {
+    $hora = $inicio->format('H:i');
+    $fin = $inicio->copy()->addMinutes($duracion)->format('H:i');
+
+    $enDescanso = $descanso &&
+        $hora < $descanso &&
+        $fin > $descanso;
+
+    if (!$enDescanso) {
+        $horariosPermitidos[] = $hora;
+    }
+
+    $inicio->addMinutes($duracion);
+}
+
+if (!in_array($validated['appointment_time'], $horariosPermitidos, true)) {
+    return back()
+        ->withErrors(['appointment_time' => 'El horario seleccionado no está disponible.'])
+        ->withInput();
+}
         /*
          * SEGURIDAD
          *

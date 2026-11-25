@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use App\Models\AppointmentSetting;
 
 class AppointmentController extends Controller
 {
@@ -103,8 +104,10 @@ $mechanics = User::where('rol', 'mecanico')
             ],
 
             'appointment_time' => [
-                'required'
-            ],
+    'required',
+    'date_format:H:i',
+    'regex:/^[0-9]{2}:00$/',
+],
 
             'notes' => [
                 'nullable',
@@ -524,11 +527,75 @@ public function publicStore(Request $request)
         'plates' => ['nullable', 'string', 'max:50'],
         'mileage' => ['required', 'numeric', 'min:0'],
 
-        'appointment_date' => ['required', 'date', 'after_or_equal:today'],
-        'appointment_time' => ['required'],
+        'appointment_date' => ['required', 'date', 'after:today'],
+        'appointment_time' => ['required','date_format:H:i'],
         'service_type' => ['required', 'string', 'max:255'],
         'description' => ['nullable', 'string', 'max:1000'],
     ]);
+
+    $appointmentSettings = AppointmentSetting::first();
+
+if (!$appointmentSettings) {
+    $appointmentSettings = new AppointmentSetting([
+        'working_days' => [1, 2, 3, 4, 5, 6],
+        'blocked_dates' => [],
+    ]);
+}
+
+$workingDays = $appointmentSettings->working_days ?? [1, 2, 3, 4, 5, 6];
+$blockedDates = $appointmentSettings->blocked_dates ?? [];
+
+$selectedDate = \Carbon\Carbon::parse($validated['appointment_date']);
+
+if (!in_array($selectedDate->dayOfWeek, $workingDays)) {
+    return response()->json([
+        'message' => 'Ese día no hay servicio disponible.',
+    ], 422);
+}
+
+if (in_array($validated['appointment_date'], $blockedDates)) {
+    return response()->json([
+        'message' => 'Esta fecha está bloqueada.',
+    ], 422);
+}
+
+$inicio = \Carbon\Carbon::createFromFormat(
+    'H:i',
+    substr($appointmentSettings->opening_time ?? '08:00', 0, 5)
+);
+
+$cierre = \Carbon\Carbon::createFromFormat(
+    'H:i',
+    substr($appointmentSettings->closing_time ?? '18:00', 0, 5)
+);
+
+$duracion = (int) ($appointmentSettings->slot_duration ?? 60);
+$descanso = $appointmentSettings->break_start
+    ? substr($appointmentSettings->break_start, 0, 5)
+    : null;
+
+$horariosPermitidos = [];
+
+while ($inicio->copy()->addMinutes($duracion)->lte($cierre)) {
+    $hora = $inicio->format('H:i');
+    $fin = $inicio->copy()->addMinutes($duracion)->format('H:i');
+
+    $enDescanso = $descanso &&
+        $hora < $descanso &&
+        $fin > $descanso;
+
+    if (!$enDescanso) {
+        $horariosPermitidos[] = $hora;
+    }
+
+    $inicio->addMinutes($duracion);
+}
+
+if (!in_array($validated['appointment_time'], $horariosPermitidos, true)) {
+    return response()->json([
+        'message' => 'El horario seleccionado no está disponible.',
+    ], 422);
+}
 
     $appointment = DB::transaction(function () use ($validated) {
         $client = Client::create([

@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -481,48 +481,7 @@
 <div class="layout">
 
     {{-- SIDEBAR --}}
-    <aside class="sidebar">
-
-        <div class="logo">
-
-            <div class="logo-title">
-                <div class="logo-box">A</div>
-                AutoManager
-            </div>
-
-            <span class="logo-role">
-                Cliente
-            </span>
-
-        </div>
-
-
-<nav class="menu">
-            @include('cliente.partials.menu')
-        </nav>
-
-
-        <div class="session">
-
-            <div class="session-label">
-                Sesión activa
-            </div>
-
-            <div class="session-name">
-                {{ auth()->user()->name }}
-            </div>
-
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-
-                <button type="submit" class="logout">
-                    Cerrar sesión
-                </button>
-            </form>
-
-        </div>
-
-    </aside>
+    @include('cliente.partials.sidebar')
 
 
     {{-- CONTENIDO --}}
@@ -869,13 +828,49 @@
                         </label>
 
                         <input
-                            type="date"
-                            name="appointment_date"
-                            id="appointment_date"
-                            min="{{ now()->format('Y-m-d') }}"
-                            value="{{ old('appointment_date') }}"
-                            required
-                        >
+    type="date"
+    name="appointment_date"
+    id="appointment_date"
+    min="{{ now()->addDay()->format('Y-m-d') }}"
+    value="{{ old('appointment_date') }}"
+    required
+>
+
+<small id="date-message" style="color:#dc2626; display:block; margin-top:6px;"></small>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const dateInput = document.getElementById('appointment_date');
+        const message = document.getElementById('date-message');
+
+        const workingDays = @json($workingDays);
+        const blockedDates = @json($blockedDates);
+
+        dateInput.addEventListener('change', function () {
+            if (!dateInput.value) {
+                message.textContent = '';
+                return;
+            }
+
+            const selectedDate = new Date(dateInput.value + 'T12:00:00');
+            const day = selectedDate.getDay();
+
+            if (!workingDays.map(Number).includes(day)) {
+                message.textContent = 'Ese día no hay servicio disponible. Selecciona otro día.';
+                dateInput.value = '';
+                return;
+            }
+
+            if (blockedDates.includes(dateInput.value)) {
+                message.textContent = 'Esta fecha está bloqueada. Selecciona otra.';
+                dateInput.value = '';
+                return;
+            }
+
+            message.textContent = '';
+        });
+    });
+</script>
 
                     </div>
 
@@ -889,38 +884,66 @@
 
                         <div class="schedule-grid">
 
-                            @foreach([
-                                '08:00',
-                                '09:00',
-                                '10:00',
-                                '11:00',
-                                '14:00',
-                                '15:00',
-                                '16:00',
-                                '17:00'
-                            ] as $time)
+    @php
+        $inicio = \Carbon\Carbon::createFromFormat(
+    'H:i',
+    substr($appointmentSettings->opening_time, 0, 5)
+);
 
-                                @php
-                                    $timeId = 'time_' . str_replace(':', '', $time);
-                                @endphp
+$cierre = \Carbon\Carbon::createFromFormat(
+    'H:i',
+    substr($appointmentSettings->closing_time, 0, 5)
+);
 
-                                <div class="time-option">
+        $duracion = (int) $appointmentSettings->slot_duration;
+        $descanso = $appointmentSettings->break_start
+    ? substr($appointmentSettings->break_start, 0, 5)
+    : null;
 
-                                    <input
-                                        type="radio"
-                                        name="appointment_time"
-                                        id="{{ $timeId }}"
-                                        value="{{ $time }}"
-                                        {{ old('appointment_time') === $time ? 'checked' : '' }}
-                                    >
+        $horarios = [];
 
-                                    <label for="{{ $timeId }}">
-                                        {{ $time }}
-                                    </label>
+        while ($inicio->copy()->addMinutes($duracion)->lte($cierre)) {
+            $hora = $inicio->format('H:i');
+            $fin = $inicio->copy()->addMinutes($duracion)->format('H:i');
 
-                                </div>
+            $enDescanso = $descanso &&
+                $hora < $descanso &&
+                $fin > $descanso;
 
-                            @endforeach
+            if (!$enDescanso) {
+                $horarios[] = $hora;
+            }
+
+            $inicio->addMinutes($duracion);
+        }
+    @endphp
+
+    @foreach($horarios as $time)
+
+        @php
+            $timeId = 'time_' . str_replace(':', '', $time);
+        @endphp
+
+        <div class="time-option">
+
+            <input
+                type="radio"
+                name="appointment_time"
+                id="{{ $timeId }}"
+                value="{{ $time }}"
+                {{ old('appointment_time') === $time ? 'checked' : '' }}
+            >
+
+            <label for="{{ $timeId }}">
+                {{ $time }}
+            </label>
+
+        </div>
+
+    @endforeach
+
+</div>
+
 
                         </div>
 
@@ -1120,6 +1143,15 @@
 
         }
 
+        const activeCard = document.querySelector('.step-content.active');
+
+if (activeCard) {
+    activeCard.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start'
+    });
+}
+
     }
 
 
@@ -1157,36 +1189,25 @@
 
     function goStep3() {
 
-        const date = document.getElementById('appointment_date').value;
+    const date = document.getElementById('appointment_date').value;
 
-        const time = document.querySelector(
-            'input[name="appointment_time"]:checked'
-        );
+    const time = document.querySelector(
+    'input[name="appointment_time"]:checked'
+);
 
-
-        if (!date) {
-
-            showWarning('Selecciona una fecha para continuar.');
-
-            return;
-
-        }
-
-
-        if (!time) {
-
-            showWarning('Selecciona un horario para continuar.');
-
-            return;
-
-        }
-
-
-        fillConfirmation();
-
-        showStep(3);
-
+    if (!date) {
+        showWarning('Selecciona una fecha para continuar.');
+        return;
     }
+
+    if (!time) {
+        showWarning('Selecciona un horario para continuar.');
+        return;
+    }
+
+    fillConfirmation();
+    showStep(3);
+}
 
 
     function fillConfirmation() {
@@ -1205,10 +1226,9 @@
         const date =
             document.getElementById('appointment_date').value;
 
-        const time =
-            document.querySelector(
-                'input[name="appointment_time"]:checked'
-            );
+        const time = document.querySelector(
+    'input[name="appointment_time"]:checked'
+);
 
 
         let vehicleText =

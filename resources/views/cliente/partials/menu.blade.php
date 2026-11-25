@@ -98,7 +98,7 @@
             display: none;
         }
 
-        @media (max-width: 850px) {
+        @media (max-width: 650px) {
             .layout {
                 flex-direction: column !important;
             }
@@ -213,6 +213,129 @@
                 display: none;
             }
         }
+        /* ===== ESTILO ÚNICO PARA TODOS LOS BOTONES DEL CLIENTE ===== */
+
+.menu a {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    min-height: 48px !important;
+    padding: 14px 18px !important;
+    border-left: 4px solid transparent !important;
+    background: transparent !important;
+    color: #aaa !important;
+    font-family: Arial, sans-serif !important;
+    font-size: 15px !important;
+    font-weight: 400 !important;
+    text-decoration: none !important;
+    box-sizing: border-box !important;
+    transition: background .2s ease, color .2s ease !important;
+}
+
+.menu a:hover {
+    background: #1a1a1a !important;
+    color: #fff !important;
+}
+
+.menu a.active {
+    background: #1a1a1a !important;
+    color: #fff !important;
+    border-left: 4px solid #e11d2e !important;
+    padding-left: 14px !important;
+    font-weight: bold !important;
+}
+
+/* Corrección de estilos antiguos en las vistas del cliente */
+@media (min-width: 851px) {
+    aside.sidebar {
+        width: 260px !important;
+        min-width: 260px !important;
+        min-height: 100vh !important;
+        flex-shrink: 0 !important;
+    }
+}
+
+@media (max-width: 650px) {
+    aside.sidebar {
+        width: 100% !important;
+        min-width: 100% !important;
+        min-height: auto !important;
+    }
+}
+
+
+/* ===== IDENTIDAD Y SESIÓN DE LA BARRA LATERAL ===== */
+
+aside.sidebar .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 22px 18px;
+    border-bottom: 1px solid #222;
+}
+
+aside.sidebar .brand-box {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #e11d2e;
+    color: #fff;
+    border-radius: 7px;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+aside.sidebar .brand-text h2 {
+    margin: 0;
+    color: #fff;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+aside.sidebar .brand-text p {
+    margin: 4px 0 0;
+    color: #999;
+    font-size: 12px;
+}
+
+aside.sidebar .sidebar-bottom {
+    margin-top: auto;
+    padding: 18px;
+    border-top: 1px solid #222;
+    color: #999;
+    font-size: 12px;
+}
+
+aside.sidebar .sidebar-bottom p {
+    margin: 0 0 6px;
+}
+
+aside.sidebar .sidebar-bottom h4 {
+    margin: 0 0 16px;
+    color: #fff;
+    font-size: 13px;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+aside.sidebar .sidebar-bottom form {
+    margin: 0;
+}
+
+aside.sidebar .sidebar-bottom button {
+    padding: 9px 12px;
+    border: 1px solid #333;
+    border-radius: 6px;
+    background: #171717;
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+
     </style>
 
     <script>

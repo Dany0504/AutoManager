@@ -168,4 +168,12 @@ public function getEngines($year,$brand,$model)
         ->orderBy('engine')
         ->pluck('engine');
 }
+
+public function getYears()
+{
+    return VehicleCatalog::select('year')
+        ->distinct()
+        ->orderByDesc('year')
+        ->pluck('year');
+}
 }

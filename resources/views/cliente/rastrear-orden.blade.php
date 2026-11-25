@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -334,31 +334,7 @@
 <body>
 <div class="layout">
 
-    <aside class="sidebar">
-        <div class="sidebar-top">
-            <div class="brand">
-                <div class="brand-box">A</div>
-                <div class="brand-text">
-                    <h2>AutoManager</h2>
-                    <p>Cliente</p>
-                </div>
-            </div>
-
-            <nav class="menu">
-            @include('cliente.partials.menu')
-        </nav>
-        </div>
-
-        <div class="sidebar-bottom">
-            <p>Sesión activa</p>
-            <h4>{{ auth()->user()->name }}</h4>
-
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit">◦ Cerrar sesión</button>
-            </form>
-        </div>
-    </aside>
+    @include('cliente.partials.sidebar')
 
     <main class="main">
         <header class="topbar">
@@ -384,6 +360,7 @@
                     $statusSteps = [
                         'pendiente' => 0,
                         'diagnostico' => 1,
+                        'esperando_aprobacion' => 1,
                         'en_proceso' => 2,
                         'control_calidad' => 3,
                         'listo' => 4,
@@ -396,6 +373,7 @@
                     $statusLabels = [
                         'pendiente' => 'Recepción',
                         'diagnostico' => 'Diagnóstico',
+                        'esperando_aprobacion' => 'Esperando aprobación',
                         'en_proceso' => 'En proceso',
                         'control_calidad' => 'Control de calidad',
                         'listo' => 'Listo para entrega',
@@ -462,6 +440,11 @@
                                         </div>
 
                                         <span>{{ $step }}</span>
+                                        @if($status === 'esperando_aprobacion' && $index === 1)
+    <small style="display:block; color:#e11d2e; margin-top:5px;">
+        En espera de autorización
+    </small>
+@endif
                                     </div>
 
                                     @if($index < count($steps) - 1)
