@@ -1065,37 +1065,133 @@
                             </div>
 
 
-                            <div class="field">
+                            
+<div class="field">
 
-                                <label for="appointment_date">
-                                    Fecha
-                                </label>
+    <label for="appointment_date">
+        Fecha de la cita
+    </label>
 
-                                <input
-                                    type="date"
-                                    id="appointment_date"
-                                    name="appointment_date"
-                                    required>
+    <input
+        type="date"
+        id="appointment_date"
+        name="appointment_date"
+        min="{{ now()->addDay()->format('Y-m-d') }}"
+        value="{{ old('appointment_date') }}"
+        onkeydown="return false"
+        onpaste="return false"
+        autocomplete="off"
+        required
+    >
 
-                            </div>
+    <small id="date-message"
+        style="color:#dc2626; display:block; margin-top:6px;">
+    </small>
 
+</div>
 
-                            <div class="field">
+<div class="field">
 
-                                <label for="appointment_time">
-                                    Hora
-                                </label>
+    <label for="appointment_time">
+        Horario disponible
+    </label>
 
-                                <input
-                                    type="time"
-                                    id="appointment_time"
-                                    name="appointment_time"
-                                    required>
+    @php
+        $inicio = \Carbon\Carbon::createFromFormat(
+            'H:i',
+            substr($appointmentSettings->opening_time ?? '08:00', 0, 5)
+        );
 
-                            </div>
+        $cierre = \Carbon\Carbon::createFromFormat(
+            'H:i',
+            substr($appointmentSettings->closing_time ?? '18:00', 0, 5)
+        );
+
+        $duracion = (int) ($appointmentSettings->slot_duration ?? 60);
+
+        $descanso = $appointmentSettings->break_start
+            ? substr($appointmentSettings->break_start, 0, 5)
+            : null;
+
+        $horarios = [];
+
+        while ($inicio->copy()->addMinutes($duracion)->lte($cierre)) {
+            $hora = $inicio->format('H:i');
+            $fin = $inicio->copy()->addMinutes($duracion)->format('H:i');
+
+            $enDescanso = $descanso &&
+                $hora < $descanso &&
+                $fin > $descanso;
+
+            if (!$enDescanso) {
+                $horarios[] = $hora;
+            }
+
+            $inicio->addMinutes($duracion);
+        }
+    @endphp
+
+    <select
+        id="appointment_time"
+        name="appointment_time"
+        required
+    >
+        <option value="">Selecciona un horario</option>
+
+        @foreach($horarios as $time)
+            <option
+                value="{{ $time }}"
+                {{ old('appointment_time') === $time ? 'selected' : '' }}
+            >
+                {{ $time }}
+            </option>
+        @endforeach
+
+    </select>
+
+</div>
+
 
 
                         </div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const dateInput = document.getElementById('appointment_date');
+    const message = document.getElementById('date-message');
+
+    const workingDays = @json($workingDays);
+    const blockedDates = @json($blockedDates);
+
+    dateInput.addEventListener('change', function () {
+
+        message.textContent = '';
+
+        if (!dateInput.value) return;
+
+        const selectedDate = new Date(dateInput.value + 'T12:00:00');
+        const day = selectedDate.getDay();
+
+        if (!workingDays.map(Number).includes(day)) {
+            message.textContent =
+                'Ese día no hay servicio disponible. Selecciona otro día.';
+            dateInput.value = '';
+            return;
+        }
+
+        if (blockedDates.includes(dateInput.value)) {
+            message.textContent =
+                'Esta fecha está bloqueada. Selecciona otra.';
+            dateInput.value = '';
+        }
+
+    });
+
+});
+</script>
+
 
 
                         <div class="field" style="margin-top:18px;">

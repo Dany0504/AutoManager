@@ -158,16 +158,19 @@ if (in_array($validated['appointment_date'], $blockedDates)) {
 
 $inicio = \Carbon\Carbon::createFromFormat(
     'H:i',
-    $appointmentSettings->opening_time
+    substr($appointmentSettings->opening_time, 0, 5)
 );
 
 $cierre = \Carbon\Carbon::createFromFormat(
     'H:i',
-    $appointmentSettings->closing_time
+    substr($appointmentSettings->closing_time, 0, 5)
 );
 
 $duracion = (int) $appointmentSettings->slot_duration;
-$descanso = $appointmentSettings->break_start;
+
+$descanso = $appointmentSettings->break_start
+    ? substr($appointmentSettings->break_start, 0, 5)
+    : null;
 
 $horariosPermitidos = [];
 

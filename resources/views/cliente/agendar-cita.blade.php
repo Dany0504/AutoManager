@@ -947,7 +947,7 @@ $cierre = \Carbon\Carbon::createFromFormat(
 
                         </div>
 
-                    </div>
+
 
 
                     <div class="actions">

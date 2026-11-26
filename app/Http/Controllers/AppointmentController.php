@@ -61,16 +61,37 @@ $mechanics = User::where('rol', 'mecanico')
      * Mostrar formulario para crear cita desde Admin.
      */
     public function create()
-    {
-        $clients = Client::orderBy('name')->get();
+{
+    $clients = Client::orderBy('name')->get();
 
     $mechanics = User::where('rol', 'mecanico')
         ->orderBy('name')
         ->get();
+    $appointmentSettings = AppointmentSetting::first();
+
+    if (!$appointmentSettings) {
+        $appointmentSettings = new AppointmentSetting([
+            'opening_time' => '08:00',
+            'closing_time' => '18:00',
+            'slot_duration' => 60,
+            'break_start' => '14:00',
+            'working_days' => [1, 2, 3, 4, 5, 6],
+            'blocked_dates' => [],
+        ]);
+    }
+
+    $workingDays = $appointmentSettings->working_days ?? [1, 2, 3, 4, 5, 6];
+    $blockedDates = $appointmentSettings->blocked_dates ?? [];
 
     return view(
         'admin.citas.create',
-        compact('clients', 'mechanics')
+        compact(
+            'clients',
+            'mechanics',
+            'appointmentSettings',
+            'workingDays',
+            'blockedDates'
+        )
     );
 }
 
@@ -100,7 +121,8 @@ $mechanics = User::where('rol', 'mecanico')
 
             'appointment_date' => [
                 'required',
-                'date'
+                'date',
+                'after:today'
             ],
 
             'appointment_time' => [
@@ -122,6 +144,98 @@ $mechanics = User::where('rol', 'mecanico')
 
         ]);
 
+        // Obtener configuración de horarios del taller
+$appointmentSettings = AppointmentSetting::first();
+
+if (!$appointmentSettings) {
+    $appointmentSettings = new AppointmentSetting([
+        'opening_time' => '08:00',
+        'closing_time' => '18:00',
+        'slot_duration' => 60,
+        'break_start' => '14:00',
+        'working_days' => [1, 2, 3, 4, 5, 6],
+        'blocked_dates' => [],
+    ]);
+}
+
+$workingDays = array_map(
+    'intval',
+    $appointmentSettings->working_days ?? [1, 2, 3, 4, 5, 6]
+);
+
+$blockedDates = $appointmentSettings->blocked_dates ?? [];
+
+// Validar día laborable
+$selectedDate = \Carbon\Carbon::parse(
+    $validated['appointment_date']
+);
+
+if (!in_array($selectedDate->dayOfWeek, $workingDays)) {
+    return back()
+        ->withErrors([
+            'appointment_date' => 'Ese día no hay servicio disponible.'
+        ])
+        ->withInput();
+}
+
+// Validar fechas bloqueadas
+if (in_array($validated['appointment_date'], $blockedDates)) {
+    return back()
+        ->withErrors([
+            'appointment_date' => 'Esta fecha está bloqueada.'
+        ])
+        ->withInput();
+}
+
+// Generar horarios permitidos
+$inicio = \Carbon\Carbon::createFromFormat(
+    'H:i',
+    substr($appointmentSettings->opening_time ?? '08:00', 0, 5)
+);
+
+$cierre = \Carbon\Carbon::createFromFormat(
+    'H:i',
+    substr($appointmentSettings->closing_time ?? '18:00', 0, 5)
+);
+
+$duracion = max(
+    1,
+    (int) ($appointmentSettings->slot_duration ?? 60)
+);
+
+$descanso = $appointmentSettings->break_start
+    ? substr($appointmentSettings->break_start, 0, 5)
+    : null;
+
+$horariosPermitidos = [];
+
+while ($inicio->copy()->addMinutes($duracion)->lte($cierre)) {
+
+    $hora = $inicio->format('H:i');
+
+    $fin = $inicio->copy()
+        ->addMinutes($duracion)
+        ->format('H:i');
+
+    $enDescanso = $descanso &&
+        $hora < $descanso &&
+        $fin > $descanso;
+
+    if (!$enDescanso) {
+        $horariosPermitidos[] = $hora;
+    }
+
+    $inicio->addMinutes($duracion);
+}
+
+// Validar que la hora pertenezca al horario del taller
+if (!in_array($validated['appointment_time'], $horariosPermitidos, true)) {
+    return back()
+        ->withErrors([
+            'appointment_time' => 'El horario seleccionado no está disponible.'
+        ])
+        ->withInput();
+}
         
 
         if (
